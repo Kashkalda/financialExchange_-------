@@ -3,7 +3,9 @@ package store
 import (
 	// "financialExchange/enum"
 	// "github.com/google/uuid"
+
 	"sync"
+	// "financialExchange/enum"
 )
 
 //sync.Mutex полностью блокирует доступ и для чтения и для записи
@@ -51,6 +53,27 @@ func (store *Store[K, V]) Delete(key K) bool {
 	return true
 }
 
+// func convertToOrder(value enum.Order) enum.Order{
+// 	order := enum.Order{
+// 		ID: value.ID,
+// 		TraderID: value.ID,
+// 		Side: value.Side,
+// 		Type: value.Type,
+// 		Symbo: value.Symbo,//AAPL
+// 		Price: value.Price,//за единицу товара
+// 		Quantity: value.Quantity,//желаемый обьём при совершении сделки
+// 		Filled: value.Filled,//частично исполненный обьём по заказу
+// 		Status: value.Status,
+// 		CreatedAt: value.CreatedAt,
+// 		UpdatedAt: value.UpdatedAt,
+// 	}
+// 	return order
+// }
+
+// func convertToOrder(value any) enum.Order {
+// 	return value.(enum.Order)
+// }
+
 // находит значение по ключу и применяет к нему функцию modif,
 // которая возвращает новое значение, которое будет записано в хранилище
 func (store *Store[K, V]) Update(key K, modif func(V) V) (V, bool) {
@@ -64,11 +87,14 @@ func (store *Store[K, V]) Update(key K, modif func(V) V) (V, bool) {
 	}
 
 	UpdatedValue := modif(value)
+	//после обновления, значение необходимо сохранить в само хранилище
+	store.items[key] = UpdatedValue
 	return UpdatedValue, true
 }
 
 // хранилище данных, которое хранит ключи в порядке их добавления
 type IndexedStore[K comparable, V any] struct {
+	//требует уточнения
 	mutex sync.RWMutex
 	order []K
 	byKey map[K]int //позволяет за О(1) узнать порядок ключа в срезе

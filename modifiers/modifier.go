@@ -4,8 +4,8 @@ import(
 	"financialExchange/enum"
 )
 //обновляет объём заказа и его статус
-func ModifierForOrderBuy(sellerQuantity float64) func(enum.Order) enum.Order{
-	return func(order enum.Order) enum.Order{
+func ModifierForOrder(sellerQuantity float64) func(*enum.Order) *enum.Order{
+	return func(order *enum.Order) *enum.Order{
 		//увеличивает объём заказа, на количество продданного товара
 		order.Filled += sellerQuantity
 		//проверяем, достиг ли объём необходимого количествва

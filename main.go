@@ -57,7 +57,7 @@ func main() {
 	//  	slog.String("Проверьте UUID", traderID.String()))
 	// }
 	
-	orderBook := store.NewStore[uuid.UUID, enum.Order](100)
+	orderBook := store.NewStore[uuid.UUID, *enum.Order](100)
 	uuidOrder1 := uuid.New()
 	uuidOrder2 := uuid.New()
 	
@@ -74,6 +74,7 @@ func main() {
 								CreatedAt: time.Now().UTC(),
 								UpdatedAt: time.Now().UTC(),
 								}
+	enum.LogOrderState(orderBuy, logger)
 
 	orderSell := 	enum.Order{
 								ID: uuidOrder2,
@@ -81,23 +82,24 @@ func main() {
 								Side: enum.SideSell,
 								Type: enum.OrderTypeLimit,
 								Symbo: "USD",
-								Price: 1000.0,
+								Price: 500.0,
 								Quantity: 2.00,
 								Filled: 0.00,
 								Status: enum.OrderStatusNew,
 								CreatedAt: time.Now().UTC(),
 								UpdatedAt: time.Now().UTC(),
 								}
+	enum.LogOrderState(orderSell, logger)
 
-    orderBook.Put(uuidOrder1, orderBuy)
-	orderBook.Put(uuidOrder2, orderSell)							
+    orderBook.Put(uuidOrder1, &orderBuy)
+	orderBook.Put(uuidOrder2, &orderSell)							
 	
-	logger.Info("сделака зарегестрирована",
-			slog.String("Type", orderBuy.Type.String()),
-			slog.Float64("Value", orderBuy.Price),
-			slog.Float64("Quantity", orderBuy.Quantity),
-			slog.String("Symbo", orderBuy.Symbo),
-			slog.String("TraderID", orderBuy.TraderID.String()),)
+	// logger.Info("сделка зарегестрирована",
+	// 		slog.String("Type", orderBuy.Type.String()),
+	// 		slog.Float64("Value", orderBuy.Price),
+	// 		slog.Float64("Quantity", orderBuy.Quantity),
+	// 		slog.String("Symbo", orderBuy.Symbo),
+	// 		slog.String("TraderID", orderBuy.TraderID.String()),)
 
 
 	// if orderBook.Delete(uuidOrder1) {
@@ -252,18 +254,11 @@ func main() {
 	// 	)
 	// }
 
-	updatedOrder, ok := orderBook.Update(uuidOrder1, modifiers.ModifierForOrderBuy(orderSell.Quantity))
+	orderBook.Update(uuidOrder1, modifiers.ModifierForOrder(orderSell.Quantity))
 
-	if ok{
-		logger.Info("Статус сделки на покупку изменён",
-				slog.String("Type", updatedOrder.Type.String()),
-				slog.String("Status", updatedOrder.Status.String()),
-				slog.Float64("Value", updatedOrder.Price),
-				slog.Float64("Quantity", updatedOrder.Quantity),
-				slog.String("Symbo", updatedOrder.Symbo),
-				slog.String("TraderID", updatedOrder.TraderID.String()),
-				slog.String("Date ", updatedOrder.UpdatedAt.String()))
-	}
+
+	orderBook.Update(uuidOrder2, modifiers.ModifierForOrder(orderSell.Quantity))
+
 
 	fmt.Scanln()
 }
