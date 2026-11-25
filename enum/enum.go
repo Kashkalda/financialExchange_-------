@@ -13,7 +13,7 @@ type Side int8
 const (
 	SideBuy  = iota + 1 // 1 - статус "покупка"
 	SideSell            // 2 - статус "продажа"
-)
+)	
 
 //Stringer
 //type Stringer interface
@@ -98,8 +98,8 @@ type Order struct{
 	UpdatedAt time.Time
 }
 
-//интерфейс  slog.LogValuer
-func (order *Order)LogValuer() slog.Value{
+//интерфейс  slog.LogValue
+func (order Order)LogValue() slog.Value{
 	return slog.GroupValue(
 			slog.String("ID: ", order.ID.String()),
 			slog.String("Type", order.Type.String()),
@@ -111,6 +111,23 @@ func (order *Order)LogValuer() slog.Value{
 			slog.String("Symbo", order.Symbo),
 			slog.String("TraderID", order.TraderID.String()),
 			slog.String("Date ", order.UpdatedAt.String()))
+}
+
+//видоизменяет filled
+func(order *Order) Fill(count float64){
+		//добавляем значение из счётчика в filled
+		order.Filled += count
+		//обновляем время
+		order.UpdatedAt = time.Now().UTC()
+		
+		//в будущем учесть погрешности из-за float64
+		if order.Filled >= order.Quantity{
+			//заказ завершён
+			order.Status = OrderStatusFilled
+		} else {
+			//заказ частично завершён
+			order.Status = OrderStatusPartiallyFilled
+		}
 }
 
 func(order *Order) Remaining() float64{

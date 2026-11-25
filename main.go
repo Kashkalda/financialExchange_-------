@@ -74,7 +74,6 @@ func main() {
 								CreatedAt: time.Now().UTC(),
 								UpdatedAt: time.Now().UTC(),
 								}
-	enum.LogOrderState(orderBuy, logger)
 
 	orderSell := 	enum.Order{
 								ID: uuidOrder2,
@@ -89,7 +88,7 @@ func main() {
 								CreatedAt: time.Now().UTC(),
 								UpdatedAt: time.Now().UTC(),
 								}
-	enum.LogOrderState(orderSell, logger)
+	logger.Info("состояние заказов", "orderBuy", orderBuy, "orderSell", orderSell)
 
     orderBook.Put(uuidOrder1, &orderBuy)
 	orderBook.Put(uuidOrder2, &orderSell)							
