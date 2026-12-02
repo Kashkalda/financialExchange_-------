@@ -4,6 +4,7 @@ import (
 	"financialExchange/store"
 	"financialExchange/enum"
 	"financialExchange/modifiers"
+	"financialExchange/matching"
 	"fmt"
 	"log/slog"
 	"os"
@@ -57,7 +58,9 @@ func main() {
 	//  	slog.String("Проверьте UUID", traderID.String()))
 	// }
 	
-	orderBook := store.NewStore[uuid.UUID, *enum.Order](100)
+	orderBook := store.NewStore[uuid.UUID, enum.Order](100)
+	//создаём хранилище для сделок
+	tradeBook := store.NewStore[uuid.UUID, enum.Trade](100)
 	uuidOrder1 := uuid.New()
 	uuidOrder2 := uuid.New()
 	
@@ -67,10 +70,10 @@ func main() {
 								Side: enum.SideBuy,
 								Type: enum.OrderTypeLimit,
 								Symbo: "USD",
-								Price: 1000.0,
+								Price: 900.0,
 								Quantity: 2.00,
 								Filled: 0.00,
-								Status: enum.OrderStatusNew,
+								Status: enum.OrderStatusFilled,
 								CreatedAt: time.Now().UTC(),
 								UpdatedAt: time.Now().UTC(),
 								}
@@ -81,8 +84,8 @@ func main() {
 								Side: enum.SideSell,
 								Type: enum.OrderTypeLimit,
 								Symbo: "USD",
-								Price: 500.0,
-								Quantity: 2.00,
+								Price: 1000.0,
+								Quantity: 1.00,
 								Filled: 0.00,
 								Status: enum.OrderStatusNew,
 								CreatedAt: time.Now().UTC(),
@@ -90,8 +93,34 @@ func main() {
 								}
 	logger.Info("состояние заказов", "orderBuy", orderBuy, "orderSell", orderSell)
 
-    orderBook.Put(uuidOrder1, &orderBuy)
-	orderBook.Put(uuidOrder2, &orderSell)							
+    orderBook.Put(uuidOrder1, orderBuy)
+	orderBook.Put(uuidOrder2, orderSell)
+	
+	buyLowPriceID := uuid.New()
+	sellHighPriceID := uuid.New()
+	orderLowBuy := enum.Order{
+								ID:       buyLowPriceID,
+								TraderID: uuid.New(),
+								Side:     enum.SideBuy,
+								Type:     enum.OrderTypeLimit,
+								Symbo:    "USD",
+								Price:    900.0,
+								Quantity: 2.0,
+								Status:   enum.OrderStatusNew,
+	}
+	orderLogSell := enum.Order{
+									ID:       sellHighPriceID,
+									TraderID: uuid.New(),
+									Side:     enum.SideSell,
+									Type:     enum.OrderTypeLimit,
+									Symbo:    "USD",
+									Price:    1000.0,
+									Quantity: 1.0,
+									Status:   enum.OrderStatusNew,
+	}
+
+	orderBook.Put(buyLowPriceID, orderLowBuy)
+	orderBook.Put(sellHighPriceID, orderLogSell)
 	
 	// logger.Info("сделка зарегестрирована",
 	// 		slog.String("Type", orderBuy.Type.String()),
@@ -253,11 +282,81 @@ func main() {
 	// 	)
 	// }
 
-	orderBook.Update(uuidOrder1, modifiers.ModifierForOrder(orderSell.Quantity))
-
-
-	orderBook.Update(uuidOrder2, modifiers.ModifierForOrder(orderSell.Quantity))
 
 
 	fmt.Scanln()
+
+	MatchOrders(orderBook, tradeBook, buyLowPriceID, sellHighPriceID, logger)
+
+	MatchOrders(orderBook, tradeBook, uuid.New(), uuid.New(), logger)
+
+	MatchOrders(orderBook, tradeBook, orderBuy.ID, orderSell.ID, logger)
+
+	fmt.Scanln()
+}
+
+func MatchOrders(storage *store.Store[uuid.UUID, enum.Order], tradeStorage *store.Store[uuid.UUID, enum.Trade], buyID, sellID uuid.UUID, logger *slog.Logger){
+	
+	buyOrder, buyOk := storage.Get(buyID)
+	sellOrder, sellOk := storage.Get(sellID)
+
+	if !buyOk || !sellOk{
+		logger.Error("Возникли ошибки с поиском заказов в хранилище")
+		return
+	}
+
+	errCanMatch := matching.CanMatch(&sellOrder, &buyOrder)
+	if errCanMatch != nil{
+		logger.Error("Matching невозможен", "Error", errCanMatch)
+		return
+	}
+
+	quantityTrade := min(buyOrder.Remaining(), sellOrder.Remaining())
+
+	//создаём сделку
+	trade := enum.Trade{
+		ID:          uuid.New(),
+		Symbol:      buyOrder.Symbo,
+		BuyOrderID:  buyOrder.ID,
+		SellOrderID: sellOrder.ID,
+		BuyerID:     buyOrder.TraderID,
+		SellerID:    sellOrder.TraderID,
+		Price:       sellOrder.Price,
+		Quantity:    quantityTrade,
+		ExecutedAt:  time.Now().UTC(),
+	}
+
+	//сохраняем сделку в хранилище
+	tradeStorage.Put(trade.ID, trade)
+
+	//вычисляем общую стоимость сделки
+	totalPrice := enum.RoundPrice(trade.Price * trade.Quantity)
+
+	//логируем информацию о сделке
+	logger.Info("Сделка создана и сохранена в хранилище",
+		slog.String("tradeID", trade.ID.String()),
+		slog.String("symbol", trade.Symbol),
+		slog.Float64("price", trade.Price),
+		slog.Float64("quantity", trade.Quantity),
+		slog.Float64("totalPrice", totalPrice),
+		slog.Any("trade", trade),
+	)
+
+	errUpdatePair := storage.UpdatePair(sellID, buyID, modifiers.Mutate(quantityTrade))
+
+	if errUpdatePair != nil{
+		logger.Error("Matching невозможен", "Error", errUpdatePair)
+		return
+	}
+
+	updatedBuyOrder, _ := storage.Get(buyID)
+	updatedSellOrder, _ := storage.Get(sellID)
+
+	logger.Info("Заказы обновленны", "orderBuy", updatedBuyOrder, "orderSell", updatedSellOrder)
+
+	logger.Info("Сделка завершенна успешно",
+				slog.Float64("quantity", quantityTrade),
+				slog.Any("orderBuy", updatedBuyOrder),
+				slog.Any("orderSell", updatedSellOrder),
+	)
 }

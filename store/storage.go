@@ -4,6 +4,7 @@ import (
 	// "financialExchange/enum"
 	// "github.com/google/uuid"
 
+	"errors"
 	"sync"
 	// "financialExchange/enum"
 )
@@ -11,6 +12,11 @@ import (
 //sync.Mutex полностью блокирует доступ и для чтения и для записи
 //RWMutex позволяет многим потокам читать данные одновременно,
 //но только одному потоку писать данные в данный момент времени
+
+var(
+	ErrSameKey = errors.New("нельзя использовать заказ сам с собой")
+	ErrNotFound = errors.New("одно из значений не может быть получено из хранилища")
+)
 
 // общее зранилище данных ключ значение
 type Store[K comparable, V any] struct {
@@ -91,6 +97,32 @@ func (store *Store[K, V]) Update(key K, modif func(V) V) (V, bool) {
 	store.items[key] = UpdatedValue
 	return UpdatedValue, true
 }
+
+func(store *Store[K, V]) UpdatePair(keySell, keyBuy K, mutate func(valueSell, valueBuy *V) error) error {
+	if keySell == keyBuy {
+		return ErrSameKey
+	}
+
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+
+	valueSell, okSell := store.items[keySell]
+	valueBuy, okBuy := store.items[keyBuy]
+	if !okSell || !okBuy {
+		return ErrNotFound
+	}
+
+	if err := mutate(&valueSell, &valueBuy); err != nil{
+		return err
+	}
+
+	store.items[keySell] = valueSell
+	store.items[keyBuy] = valueBuy
+
+	return nil
+}
+
+
 
 // хранилище данных, которое хранит ключи в порядке их добавления
 type IndexedStore[K comparable, V any] struct {

@@ -149,6 +149,20 @@ type Trade struct{
 	Quantity float64
 	ExecutedAt time.Time
 }
+//интерфейс LogValue для trade
+func (trade Trade) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("ID", trade.ID.String()),
+		slog.String("Symbol", trade.Symbol),
+		slog.String("BuyOrderID", trade.BuyOrderID.String()),
+		slog.String("SellOrderID", trade.SellOrderID.String()),
+		slog.String("BuyerID", trade.BuyerID.String()),
+		slog.String("SellerID", trade.SellerID.String()),
+		slog.Float64("Price", trade.Price),
+		slog.Float64("Quantity", trade.Quantity),
+		slog.String("ExecutedAt", trade.ExecutedAt.String()),
+	)
+}
 
 // position1.price = 0.1
 // position2.price = 0.2
